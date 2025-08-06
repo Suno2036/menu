@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Меню Для любимого</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Playfair+Display:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F5EFE6; /* Soft beige background */
+            color: #333;
+            overflow: hidden; /* Hide scrollbar initially */
+        }
+        h1, h2, h3 {
+            font-family: 'Playfair Display', serif; /* More elegant font for headings */
+        }
+        .category-button {
+            border-radius: 12px; /* More rounded corners */
+            transition: all 0.3s ease;
+        }
+        .category-button.active {
+            background-color: #D4B499; /* Slightly darker beige for active tab */
+            color: white;
+            font-weight: bold;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Subtle shadow for active state */
+            transform: translateY(-2px); /* Slight lift effect */
+        }
+        .category-button:hover:not(.active) {
+            background-color: #F0E8DD; /* Lighter hover for inactive */
+            transform: translateY(-1px);
+        }
+        .scroll-container::-webkit-scrollbar {
+            display: none; /* Hide scrollbar for a cleaner look */
+        }
+        .scroll-container {
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+        .modal {
+            display: none; /* Hidden by default */
+            position: fixed; /* Stay in place */
+            z-index: 1000; /* Sit on top */
+            left: 0;
+            top: 0;
+            width: 100%; /* Full width */
+            height: 100%; /* Full height */
+            overflow: auto; /* Enable scroll if needed */
+            background-color: rgba(0,0,0,0.4); /* Black w/ opacity */
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: auto;
+            padding: 25px; /* Slightly more padding */
+            border-radius: 20px; /* More rounded */
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2); /* Stronger shadow */
+            max-width: 90%;
+            width: 500px;
+            text-align: center;
+            animation: fadeIn 0.3s ease-out; /* Fade in animation */
+        }
+        .close-button {
+            color: #aaa;
+            float: right;
+            font-size: 32px; /* Larger close button */
+            font-weight: bold;
+            line-height: 1; /* Align vertically */
+        }
+        .close-button:hover,
+        .close-button:focus {
+            color: #666; /* Darker on hover */
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .item-card {
+            border-radius: 15px; /* More rounded cards */
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .item-card:hover {
+            transform: translateY(-5px); /* Lift effect on hover */
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15); /* More prominent shadow */
+        }
+        .add-to-cart-button, #checkout-button, #clear-cart-button, #send-order-button, #pre-load-confirm-button, #password-submit-button {
+            border-radius: 10px; /* Rounded buttons */
+            transition: background-color 0.3s ease, transform 0.2s ease;
+        }
+        .add-to-cart-button:hover, #checkout-button:hover, #clear-cart-button:hover, #send-order-button:hover, #pre-load-confirm-button:hover, #password-submit-button:hover {
+            transform: translateY(-1px);
+        }
+        .cart-item-element {
+            border-radius: 10px; /* Rounded cart items */
+        }
+        /* Keep telegram-message-preview hidden by default and never show it */
+        .telegram-message-preview {
+            display: none;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Pre-load Modal -->
+    <div id="pre-load-modal" class="modal">
+        <div class="modal-content">
+            <div id="pre-load-initial-message">
+                <p class="text-2xl font-bold mb-4">Добро пожаловать!</p>
+                <p class="text-gray-700 mb-6">Можно заказать только в том случае, когда жены нет дома. Вы согласны?</p>
+                <button id="pre-load-confirm-button" class="w-full bg-[#D4B499] text-white py-3 px-6 rounded-lg hover:bg-[#C2A388] transition-colors duration-300 shadow-md text-lg font-semibold">
+                    Подтвердить
+                </button>
+            </div>
+            <div id="pre-load-password-section" class="hidden">
+                <p class="text-2xl font-bold mb-4">Введите пароль</p>
+                <input type="password" id="password-input" class="w-full p-3 border border-gray-300 rounded-lg mb-3 text-center text-lg" placeholder="Например, 08092026">
+                <p class="text-sm text-gray-500 mb-4">Подсказка: Дата вашей свадьбы: месяц, день, год (без пробелов и точек).</p>
+                <p id="password-error-message" class="text-red-500 text-sm mb-4 hidden">Неверный пароль. Попробуйте еще раз.</p>
+                <button id="password-submit-button" class="w-full bg-[#D4B499] text-white py-3 px-6 rounded-lg hover:bg-[#C2A388] transition-colors duration-300 shadow-md text-lg font-semibold">
+                    Войти
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header Section -->
+    <header class="bg-[#D4B499] text-white p-6 shadow-xl rounded-b-3xl hidden">
+        <div class="container mx-auto flex flex-col items-center justify-center">
+            <h1 class="text-5xl font-bold text-center mb-2 drop-shadow-lg">Меню</h1>
+            <h2 class="text-3xl font-semibold text-center mb-1">Для любимого ❤️</h2>
+            <p class="text-lg text-center opacity-90">Еда, напитки и не только...</p>
+            <div class="mt-6 text-center text-base bg-white text-[#333] p-3 rounded-xl shadow-inner-lg">
+                <p class="font-medium"><strong>У.Е.</strong> — Поцелуи</p>
+                <p class="font-medium"><strong>О.Б.</strong> — Обнимашки</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow container mx-auto p-6 flex flex-col lg:flex-row gap-8 hidden">
+        <!-- Menu Categories (Left/Top) -->
+        <div class="lg:w-1/4 w-full bg-white p-6 rounded-2xl shadow-xl flex-shrink-0">
+            <h3 class="text-3xl font-bold mb-6 text-center text-[#D4B499]">Категории</h3>
+            <div id="category-buttons" class="flex flex-wrap lg:flex-col gap-3 justify-center">
+                <!-- Category buttons will be rendered here by JS -->
+            </div>
+        </div>
+
+        <!-- Menu Items Display (Center) -->
+        <div class="lg:w-1/2 w-full bg-white p-6 rounded-2xl shadow-xl">
+            <h3 id="current-category-title" class="text-4xl font-bold mb-8 text-center text-[#D4B499]"></h3>
+            <div id="menu-items-display" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Menu items will be rendered here by JS -->
+            </div>
+        </div>
+
+        <!-- Shopping Cart (Right/Bottom) -->
+        <div class="lg:w-1/4 w-full bg-white p-6 rounded-2xl shadow-xl flex-shrink-0">
+            <h3 class="text-3xl font-bold mb-6 text-center text-[#D4B499]">Ваш заказ</h3>
+            <div id="cart-items" class="mb-6 max-h-96 overflow-y-auto scroll-container">
+                <!-- Cart items will be rendered here by JS -->
+                <p id="empty-cart-message" class="text-gray-500 text-center py-4">Ваша корзина пуста.</p>
+            </div>
+            <div class="border-t border-gray-200 pt-6">
+                <p class="text-2xl font-bold flex justify-between items-center mb-2">
+                    Итого У.Е.: <span id="total-ue" class="text-[#D4B499]">0</span>
+                </p>
+                <p class="text-2xl font-bold flex justify-between items-center mb-4">
+                    Итого О.Б.: <span id="total-ob" class="text-[#D4B499]">0</span>
+                </p>
+                <button id="checkout-button" class="mt-4 w-full bg-[#D4B499] text-white py-4 px-6 rounded-xl hover:bg-[#C2A388] transition-colors duration-300 shadow-lg text-xl font-semibold transform hover:scale-105" disabled>
+                    Оформить заказ
+                </button>
+                <button id="clear-cart-button" class="mt-3 w-full bg-gray-400 text-white py-3 px-6 rounded-xl hover:bg-gray-500 transition-colors duration-300 shadow-md text-lg transform hover:scale-105">
+                    Очистить корзину
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Custom Modal for Messages (for checkout confirmation) -->
+    <div id="custom-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-button" onclick="closeModal()">&times;</span>
+            <p id="modal-message" class="text-xl font-medium mb-6"></p>
+            <div id="telegram-message-preview" class="telegram-message-preview hidden"></div>
+            <button id="send-order-button" class="mt-4 w-full bg-blue-500 text-white py-3 px-6 rounded-lg hover:bg-blue-600 transition-colors duration-300 shadow-md text-lg font-semibold hidden">
+                Отправить
+            </button>
+            <button id="modal-ok-button" class="mt-4 bg-[#D4B499] text-white py-3 px-6 rounded-lg hover:bg-[#C2A388] transition-colors duration-300 text-lg" onclick="closeModal()">ОК</button>
+        </div>
+    </div>
+
+    <script>
+        // Correct password for access
+        const CORRECT_PASSWORD = "05052023"; // Пароль возвращен к 05052023
+
+        // Get main content elements to hide/show
+        const headerElement = document.querySelector('header');
+        const mainElement = document.querySelector('main');
+
+        // Get pre-load modal elements
+        const preLoadModal = document.getElementById('pre-load-modal');
+        const preLoadInitialMessage = document.getElementById('pre-load-initial-message');
+        const preLoadConfirmButton = document.getElementById('pre-load-confirm-button');
+        const preLoadPasswordSection = document.getElementById('pre-load-password-section');
+        const passwordInput = document.getElementById('password-input');
+        const passwordSubmitButton = document.getElementById('password-submit-button');
+        const passwordErrorMessage = document.getElementById('password-error-message');
+
+        // Function to manage pre-load modal states
+        function showPreLoadModal(state) {
+            preLoadModal.style.display = 'flex';
+            preLoadInitialMessage.classList.add('hidden');
+            preLoadPasswordSection.classList.add('hidden');
+            passwordErrorMessage.classList.add('hidden');
+
+            if (state === 'initial') {
+                preLoadInitialMessage.classList.remove('hidden');
+            } else if (state === 'password') {
+                preLoadPasswordSection.classList.remove('hidden');
+                passwordInput.value = ''; // Clear password field
+            } else if (state === 'error') {
+                preLoadPasswordSection.classList.remove('hidden');
+                passwordErrorMessage.classList.remove('hidden');
+                passwordInput.value = ''; // Clear password field on error
+            }
+        }
+
+        // Event listener for pre-load confirm button
+        preLoadConfirmButton.addEventListener('click', () => {
+            showPreLoadModal('password');
+        });
+
+        // Event listener for password submit button
+        passwordSubmitButton.addEventListener('click', () => {
+            if (passwordInput.value === CORRECT_PASSWORD) {
+                preLoadModal.style.display = 'none'; // Hide pre-load modal
+                headerElement.classList.remove('hidden'); // Show header
+                mainElement.classList.remove('hidden'); // Show main content
+                document.body.style.overflow = 'auto'; // Re-enable scrolling
+                // Initialize the main menu after successful login
+                renderCategoryButtons();
+                if (menuData.length > 0) {
+                    selectCategory(menuData[0].category);
+                }
+                updateCartDisplay();
+            } else {
+                showPreLoadModal('error');
+            }
+        });
+
+        // --- Existing Menu Logic (from previous versions) ---
+
+        // Function to show custom modal (for checkout confirmation)
+        function showModal(message, showSendButton = false) {
+            document.getElementById('modal-message').innerHTML = message;
+            const telegramPreviewDiv = document.getElementById('telegram-message-preview');
+            const sendButton = document.getElementById('send-order-button');
+            const okButton = document.getElementById('modal-ok-button');
+
+            telegramPreviewDiv.classList.add('hidden'); // Ensure preview is always hidden
+
+            if (showSendButton) {
+                sendButton.classList.remove('hidden');
+                okButton.classList.add('hidden');
+            } else {
+                sendButton.classList.add('hidden');
+                okButton.classList.remove('hidden');
+            }
+
+            document.getElementById('custom-modal').style.display = 'flex';
+        }
+
+        // Function to close custom modal
+        function closeModal() {
+            document.getElementById('custom-modal').style.display = 'none';
+        }
+
+        // Menu Data (remains the same)
+        const menuData = [
+            {
+                category: "Завтраки",
+                items: [
+                    { id: "breakfast-1", name: "Каша овсяная", price: "5 У.Е." },
+                    { id: "breakfast-2", name: "Фрукты на выбор (киви/банан/клубника)", price: "5 У.Е." },
+                    { id: "breakfast-3", name: "Горячие бутерброды", price: "1 О.Б." },
+                    { id: "breakfast-4", name: "Яичница глазурь с беконом и помидорами", price: "10 У.Е." },
+                    { id: "breakfast-5", name: "Омлет с овощами и колбасками", price: "10 У.Е." },
+                    { id: "breakfast-6", name: "Тост с лососем", price: "10 У.Е." },
+                    { id: "breakfast-7", name: "Тост яйцо пашот", price: "15 У.Е." },
+                    { id: "breakfast-8", name: "Оладушки", price: "10 У.Е." },
+                    { id: "breakfast-9", name: "Сырники", price: "5 У.Е." },
+                ]
+            },
+            {
+                category: "Салаты",
+                items: [
+                    { id: "salad-1", name: "Салат с морепродуктами", price: "30 У.Е." },
+                    { id: "salad-2", name: "Цезарь с лососем", price: "15 У.Е." },
+                    { id: "salad-3", name: "Цезарь с креветками", price: "10 У.Е." },
+                    { id: "salad-4", name: "Цезарь с курицей", price: "5 У.Е." },
+                    { id: "salad-5", name: "Моцарелла в бальзамическом соусе", price: "5 У.Е." },
+                    { id: "salad-6", name: "Овощной салат с брынзой", price: "5 У.Е." },
+                    { id: "salad-7", name: "Греческий", price: "5 У.Е." },
+                    { id: "salad-8", name: "Оливье", price: "1 У.Е." },
+                    { id: "salad-9", name: "Крабовый", price: "1 У.Е." },
+                ]
+            },
+            {
+                category: "Мясо",
+                items: [
+                    { id: "meat-1", name: "Бефстроганов", price: "15 У.Е." },
+                    { id: "meat-2", name: "Рулет куриный", price: "15 У.Е." },
+                    { id: "meat-3", name: "Отбивные по французски", price: "15 У.Е." },
+                    { id: "meat-4", name: "Зажарка курицы (с морковью)", price: "10 У.Е." },
+                    { id: "meat-5", name: "Куриный шницель", price: "10 У.Е." },
+                    { id: "meat-6", name: "Жульен из индейки", price: "15 У.Е." },
+                    { id: "meat-7", name: "Ростбиф", price: "30 У.Е." },
+                    { id: "meat-8", name: "Котлеты домашние", price: "15 У.Е." },
+                    { id: "meat-9", name: "Стрипсы", price: "20 У.Е." },
+                    { id: "meat-10", name: "Запеченная курица (в духовке)", price: "20 У.Е." },
+                    { id: "meat-11", name: "Курица в барбекю соусе", price: "30 У.Е." },
+                    { id: "meat-12", name: "Свиные ребра", price: "25 У.Е." },
+                ]
+            },
+            {
+                category: "Супы",
+                items: [
+                    { id: "soup-1", name: "Грибной крем суп", price: "15 У.Е." },
+                    { id: "soup-2", name: "Сырный крем суп", price: "10 У.Е." },
+                    { id: "soup-3", name: "Грибной", price: "10 У.Е." },
+                    { id: "soup-4", name: "Гороховый", price: "10 У.Е." },
+                    { id: "soup-5", name: "Борщ", price: "10 У.Е." },
+                ]
+            },
+            {
+                category: "Рыба",
+                items: [
+                    { id: "fish-1", name: "Стейк из рыбы", price: "30 У.Е." },
+                    { id: "fish-2", name: "Жареный кальмар (с начинкой)", price: "30 У.Е." },
+                    { id: "fish-3", name: "Рыба в кляре", price: "15 У.Е." },
+                    { id: "fish-4", name: "Щупальца кальмара", price: "30 У.Е." },
+                ]
+            },
+            {
+                category: "Закуски",
+                items: [
+                    { id: "snack-1", name: "Ассорти", price: "30 У.Е." },
+                    { id: "snack-2", name: "Сырная тарелка", price: "20 У.Е." },
+                    { id: "snack-3", name: "Фруктовая тарелка", price: "20 У.Е." },
+                    { id: "snack-4", name: "Картошка фри", price: "10 У.Е." },
+                    { id: "snack-5", name: "Картофель по-деревенски", price: "10 У.Е." },
+                    { id: "snack-6", name: "Орехи с мёдом", price: "5 У.Е." },
+                    { id: "snack-7", name: "Картофель пюре", price: "5 У.Е." },
+                    { id: "snack-8", name: "Соленья", price: "5 У.Е." },
+                ]
+            },
+            {
+                category: "Горячие закуски",
+                items: [
+                    { id: "hot-snack-1", name: "Креветки в чесноке", price: "30 О.Б." },
+                    { id: "hot-snack-2", name: "Креветки в кляре", price: "20 У.Е." },
+                    { id: "hot-snack-3", name: "Брускетта с ростбифом", price: "15 У.Е." },
+                    { id: "hot-snack-4", name: "Брускетта с форелью", price: "15 У.Е." },
+                    { id: "hot-snack-5", name: "Брускетта с томатами и моцареллой", price: "15 У.Е." },
+                    { id: "hot-snack-6", name: "Сыр жареный", price: "10 У.Е." },
+                    { id: "hot-snack-7", name: "Чесночные гренки", price: "10 У.Е." },
+                    { id: "hot-snack-8", name: "Креветки варёные", price: "5 У.Е." },
+                    { id: "hot-snack-9", name: "Брускетта со шпротами", price: "5 У.Е." },
+                ]
+            },
+            {
+                category: "Блюда на гриле",
+                items: [
+                    { id: "grill-1", name: "Стейк говядина", price: "30 У.Е." },
+                    { id: "grill-2", name: "Стейк форель", price: "30 У.Е." },
+                    { id: "grill-3", name: "Стейк тунец", price: "30 У.Е." },
+                    { id: "grill-4", name: "Овощи на гриле", price: "5 У.Е." },
+                ]
+            },
+            {
+                category: "Блинчики",
+                items: [
+                    { id: "pancake-1", name: "С форелью", price: "5 У.Е." },
+                    { id: "pancake-2", name: "Ветчина и сыр", price: "5 У.Е." },
+                    { id: "pancake-3", name: "Со сметаной", price: "5 У.Е." },
+                    { id: "pancake-4", name: "Со сгущёнкой", price: "5 У.Е." },
+                    { id: "pancake-5", name: "С творогом", price: "5 У.Е." },
+                ]
+            },
+            {
+                category: "Паста",
+                items: [
+                    { id: "pasta-1", name: "Спагетти с морепродуктами", price: "20 У.Е." },
+                    { id: "pasta-2", name: "Спагетти карбонара", price: "15 У.Е." },
+                    { id: "pasta-3", name: "Спагетти с курицей и грибами", price: "15 У.Е." },
+                    { id: "pasta-4", name: "Лазанья", price: "10 У.Е." },
+                ]
+            },
+            {
+                category: "Пицца",
+                items: [
+                    { id: "pizza-1", name: "С лососем", price: "15 У.Е." },
+                    { id: "pizza-2", name: "Мясная", price: "15 У.Е." },
+                    { id: "pizza-3", name: "Домашняя", price: "10 У.Е." },
+                    { id: "pizza-4", name: "Овощная", price: "5 У.Е." },
+                ]
+            },
+            {
+                category: "Горячее",
+                items: [
+                    { id: "hot-dish-1", name: "Жареный картофель с грибами", price: "10 У.Е." },
+                    { id: "hot-dish-2", name: "Жареный картофель с салом", price: "10 У.Е." },
+                    { id: "hot-dish-3", name: "Жареный картофель с селёдочкой", price: "10 У.Е." },
+                    { id: "hot-dish-4", name: "Запеканка", price: "10 У.Е." },
+                    { id: "hot-dish-5", name: "Плов с курицей", price: "5 У.Е." },
+                    { id: "hot-dish-6", name: "Плов с говядиной", price: "5 У.Е." },
+                    { id: "hot-dish-7", name: "Макароны по-флотски", price: "5 У.Е." },
+                ]
+            },
+            {
+                category: "Соусы",
+                items: [
+                    { id: "sauce-1", name: "Цезарь", price: "За комплименты жене" },
+                    { id: "sauce-2", name: "Барбекю", price: "За комплименты жене" },
+                    { id: "sauce-3", name: "Кисло-сладкий", price: "За комплименты жене" },
+                    { id: "sauce-4", name: "Сырный", price: "За комплименты жене" },
+                    { id: "sauce-5", name: "Медово-горчичный", price: "За комплименты жене" },
+                    { id: "sauce-6", name: "Чили", price: "За комплименты жене" },
+                ]
+            },
+            {
+                category: "Лимонады",
+                items: [
+                    { id: "lemonade-1", name: "Мохито", price: "5 У.Е." },
+                    { id: "lemonade-2", name: "Маракуйя", price: "5 У.Е." },
+                    { id: "lemonade-3", name: "Кола", price: "5 У.Е." },
+                ]
+            },
+            {
+                category: "Вода",
+                items: [
+                    { id: "water-1", name: "Вода газ", price: "5 У.Е." },
+                    { id: "water-2", name: "Вода негаз", price: "5 У.Е." },
+                    { id: "water-3", name: "Вода с лимоном", price: "5 У.Е." },
+                    { id: "water-4", name: "Вода со льдом", price: "5 У.Е." },
+                    { id: "water-5", name: "Вода огуречная", price: "5 У.Е." },
+                ]
+            },
+            {
+                category: "Соки",
+                items: [
+                    { id: "juice-1", name: "Апельсиновый", price: "5 У.Е." },
+                    { id: "juice-2", name: "Ананасовый", price: "5 У.Е." },
+                    { id: "juice-3", name: "Яблочный", price: "5 У.Е." },
+                    { id: "juice-4", name: "Персиковый", price: "5 У.Е." },
+                ]
+            },
+            {
+                category: "Кофе",
+                items: [
+                    { id: "coffee-1", name: "Кофе 3 в 1", price: "5 У.Е." },
+                    { id: "coffee-2", name: "Кофе обычный", price: "5 У.Е. (За комплименты и обнимашки жене)" },
+                ]
+            },
+            {
+                category: "Десерты",
+                items: [
+                    { id: "dessert-1", name: "Мороженое", price: "5 У.Е." },
+                    { id: "dessert-2", name: "Шарлотка", price: "5 У.Е." },
+                    { id: "dessert-3", name: "Сметанный", price: "5 У.Е." },
+                    { id: "dessert-4", name: "Мармеладки", price: "5 У.Е." },
+                ]
+            },
+            {
+                category: "Чай",
+                items: [
+                    { id: "tea-1", name: "Чай чёрный", price: "5 У.Е." },
+                    { id: "tea-2", name: "Чай зелёный", price: "5 У.Е." },
+                    { id: "tea-3", name: "Чай красный", price: "5 У.Е." },
+                    { id: "tea-4", name: "Чай жёлтый", price: "5 У.Е." },
+                    { id: "tea-5", name: "Чай фруктовый", price: "5 У.Е." },
+                ]
+            },
+            {
+                category: "Пиво",
+                items: [
+                    { id: "beer-1", name: "Пиво Бад", price: "15 У.Е." },
+                    { id: "beer-2", name: "Пиво Жигули Барное", price: "15 У.Е." },
+                    { id: "beer-3", name: "Пиво разливное фильтрованное", price: "15 У.Е." },
+                    { id: "beer-4", name: "Пиво разливное нефильтрованное", price: "15 У.Е." },
+                ]
+            },
+            {
+                category: "Коктейли",
+                items: [
+                    { id: "cocktail-1", name: "Дайкири", price: "20 У.Е." },
+                    { id: "cocktail-2", name: "Касабланка", price: "20 У.Е." },
+                    { id: "cocktail-3", name: "Вермут", price: "20 У.Е." },
+                    { id: "cocktail-4", name: "Крюшон", price: "20 У.Е." },
+                ]
+            },
+            {
+                category: "Вино / Вино игристое",
+                items: [
+                    { id: "wine-1", name: "Вино белое полусухое", price: "10 У.Е." },
+                    { id: "wine-2", name: "Вино красное сухое", price: "10 У.Е." },
+                    { id: "wine-3", name: "Шато Тамань сухое", price: "10 У.Е." },
+                ]
+            },
+        ];
+
+        let cart = []; // Array to store items in the cart
+        let currentCategory = ""; // To keep track of the currently selected category
+
+        // Get DOM elements for main menu
+        const categoryButtonsContainer = document.getElementById('category-buttons');
+        const menuItemsDisplay = document.getElementById('menu-items-display');
+        const currentCategoryTitle = document.getElementById('current-category-title');
+        const cartItemsContainer = document.getElementById('cart-items');
+        const emptyCartMessage = document.getElementById('empty-cart-message');
+        const totalUEElement = document.getElementById('total-ue');
+        const totalOBElement = document.getElementById('total-ob');
+        const checkoutButton = document.getElementById('checkout-button');
+        const clearCartButton = document.getElementById('clear-cart-button');
+        const sendOrderButton = document.getElementById('send-order-button'); // Send button for checkout modal
+
+        // Function to show custom modal (for checkout confirmation)
+        function showModal(message, showSendButton = false) {
+            document.getElementById('modal-message').innerHTML = message;
+            const telegramPreviewDiv = document.getElementById('telegram-message-preview');
+            const sendButton = document.getElementById('send-order-button');
+            const okButton = document.getElementById('modal-ok-button');
+
+            telegramPreviewDiv.classList.add('hidden'); // Ensure preview is always hidden
+
+            if (showSendButton) {
+                sendButton.classList.remove('hidden');
+                okButton.classList.add('hidden');
+            } else {
+                sendButton.classList.add('hidden');
+                okButton.classList.remove('hidden');
+            }
+
+            document.getElementById('custom-modal').style.display = 'flex';
+        }
+
+        // Function to close custom modal
+        function closeModal() {
+            document.getElementById('custom-modal').style.display = 'none';
+        }
+
+        // Function to render category buttons
+        function renderCategoryButtons() {
+            categoryButtonsContainer.innerHTML = ''; // Clear existing buttons
+            menuData.forEach(category => {
+                const button = document.createElement('button');
+                button.className = `category-button w-full text-left py-3 px-4 rounded-lg transition-colors duration-200 hover:bg-gray-100 text-lg ${category.category === currentCategory ? 'active' : ''}`;
+                button.innerText = category.category;
+                button.onclick = () => selectCategory(category.category);
+                categoryButtonsContainer.appendChild(button);
+            });
+        }
+
+        // Function to select a category and display its items
+        function selectCategory(categoryName) {
+            currentCategory = categoryName;
+            renderCategoryButtons(); // Re-render buttons to update active state
+            currentCategoryTitle.innerText = categoryName;
+            menuItemsDisplay.innerHTML = ''; // Clear existing items
+
+            const selectedCategory = menuData.find(cat => cat.category === categoryName);
+
+            if (selectedCategory) {
+                selectedCategory.items.forEach(item => {
+                    const itemCard = document.createElement('div');
+                    itemCard.className = 'item-card bg-[#F5EFE6] p-4 rounded-lg shadow-md flex flex-col justify-between';
+                    itemCard.innerHTML = `
+                        <div>
+                            <h4 class="text-xl font-semibold mb-2">${item.name}</h4>
+                            <p class="text-gray-700 mb-4">${item.price}</p>
+                        </div>
+                        <button class="add-to-cart-button w-full bg-[#D4B499] text-white py-2 px-4 rounded-md hover:bg-[#C2A388] transition-colors duration-300"
+                                data-item-id="${item.id}"
+                                data-item-name="${item.name}"
+                                data-item-price="${item.price}">
+                            Добавить в корзину
+                        </button>
+                    `;
+                    menuItemsDisplay.appendChild(itemCard);
+                });
+
+                // Add event listeners to "Add to Cart" buttons
+                document.querySelectorAll('.add-to-cart-button').forEach(button => {
+                    button.addEventListener('click', (event) => {
+                        const itemId = event.target.dataset.itemId;
+                        const itemName = event.target.dataset.itemName;
+                        const itemPrice = event.target.dataset.itemPrice;
+                        addItemToCart({ id: itemId, name: itemName, price: itemPrice });
+                    });
+                });
+            }
+        }
+
+        // Function to add an item to the cart
+        function addItemToCart(item) {
+            // Check if the item is a "compliment" item (e.g., sauces)
+            if (item.price.includes("За комплименты жене")) {
+                showModal(`"${item.name}" не является товаром для покупки, это комплимент жене!`);
+                return;
+            }
+
+            const existingItemIndex = cart.findIndex(cartItem => cartItem.id === item.id);
+
+            if (existingItemIndex > -1) {
+                cart[existingItemIndex].quantity++;
+            } else {
+                cart.push({ ...item, quantity: 1 });
+            }
+            updateCartDisplay();
+        }
+
+        // Function to remove an item from the cart
+        function removeItemFromCart(itemId) {
+            const itemIndex = cart.findIndex(item => item.id === itemId);
+            if (itemIndex > -1) {
+                if (cart[itemIndex].quantity > 1) {
+                    cart[itemIndex].quantity--;
+                } else {
+                    cart.splice(itemIndex, 1);
+                }
+            }
+            updateCartDisplay();
+        }
+
+        // Function to update the cart display and totals
+        function updateCartDisplay() {
+            cartItemsContainer.innerHTML = '';
+            let totalUE = 0;
+            let totalOB = 0;
+
+            if (cart.length === 0) {
+                emptyCartMessage.style.display = 'block';
+                checkoutButton.disabled = true;
+                clearCartButton.disabled = true;
+            } else {
+                emptyCartMessage.style.display = 'none';
+                checkoutButton.disabled = false;
+                clearCartButton.disabled = false;
+
+                cart.forEach(item => {
+                    const cartItemElement = document.createElement('div');
+                    cartItemElement.className = 'cart-item-element flex items-center justify-between bg-gray-50 p-3 rounded-md mb-2 shadow-sm';
+                    cartItemElement.innerHTML = `
+                        <div class="flex-grow">
+                            <p class="font-medium">${item.name}</p>
+                            <p class="text-sm text-gray-600">${item.price} x ${item.quantity}</p>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <button class="remove-item-button text-red-500 hover:text-red-700 text-xl font-bold" data-item-id="${item.id}">-</button>
+                            <span class="font-bold">${item.quantity}</span>
+                            <button class="add-item-button text-green-500 hover:text-green-700 text-xl font-bold" data-item-id="${item.id}">+</button>
+                        </div>
+                    `;
+                    cartItemsContainer.appendChild(cartItemElement);
+
+                    // Calculate totals more robustly
+                    const numericValueMatch = item.price.match(/(\d+(\.\d+)?)/); // Match any number (integer or float)
+                    const value = numericValueMatch ? parseFloat(numericValueMatch[1]) : 0;
+
+                    if (!isNaN(value)) {
+                        if (item.price.includes('У.Е.')) { // Check for "У.Е." including the dot
+                            totalUE += value * item.quantity;
+                        } else if (item.price.includes('О.Б.')) { // Check for "О.Б." including the dot
+                            totalOB += value * item.quantity;
+                        }
+                    }
+                });
+
+                // Add event listeners for quantity buttons in cart
+                document.querySelectorAll('.remove-item-button').forEach(button => {
+                    button.addEventListener('click', (event) => {
+                        removeItemFromCart(event.target.dataset.itemId);
+                    });
+                });
+                document.querySelectorAll('.add-item-button').forEach(button => {
+                    button.addEventListener('click', (event) => {
+                        const itemToAdd = menuData.flatMap(cat => cat.items).find(i => i.id === event.target.dataset.itemId);
+                        if (itemToAdd) {
+                            addItemToCart(itemToAdd);
+                        }
+                    });
+                });
+            }
+
+            totalUEElement.innerText = totalUE;
+            totalOBElement.innerText = totalOB;
+        }
+
+        // Function to generate the Telegram message
+        function generateTelegramMessage() {
+            let message = "💖✨ *У вас новый заказ от Мужа!* ✨💖\n\n";
+            message += "--- *Детали заказа* ---\n";
+
+            if (cart.length === 0) {
+                message += "Корзина пуста. Возможно, муж просто хотел сказать, что любит тебя! 😉\n";
+            } else {
+                cart.forEach(item => {
+                    message += `* ${item.name} (${item.quantity} шт.) - ${item.price}\n`;
+                });
+            }
+
+            message += "---------------------\n";
+            message += `💰 *Итого к оплате:* ${totalUEElement.innerText} У.Е. и ${totalOBElement.innerText} О.Б.\n`;
+            message += "---------------------\n\n";
+            message += "⏰ *Важное примечание:* На выполнение заказа у вас есть *2.5 часа* с момента, как вы придете домой. Иначе... будет *БОНУС*! 😉\n\n";
+            message += "С любовью, твой Муж ❤️";
+            return message;
+        }
+
+        // Event listener for checkout button
+        checkoutButton.addEventListener('click', () => {
+            if (cart.length > 0) {
+                const orderSummaryHTML = `
+                    <p class="text-2xl font-bold mb-4">Ваш заказ готов к отправке!</p>
+                    <p class="text-gray-700 mb-2">Нажмите кнопку ниже, чтобы отправить его в Telegram.</p>
+                `;
+                showModal(orderSummaryHTML, true);
+            } else {
+                showModal("Ваша корзина пуста.");
+            }
+        });
+
+        // Event listener for send order button
+        sendOrderButton.addEventListener('click', () => {
+            const telegramMessage = generateTelegramMessage();
+            const telegramUsername = "FrolKs1"; // Your Telegram username
+
+            // Encode the message for URL
+            const encodedMessage = encodeURIComponent(telegramMessage);
+
+            // Construct the Telegram URL
+            const telegramUrl = `https://t.me/${telegramUsername}?text=${encodedMessage}`;
+
+            // Open the Telegram URL in a new tab/window
+            window.open(telegramUrl, '_blank');
+            
+            // Show a confirmation message in the modal
+            showModal("Сообщение для Telegram сформировано! Пожалуйста, подтвердите отправку в открывшемся окне Telegram.");
+            
+            cart = []; // Clear cart after "sending" the order
+            updateCartDisplay();
+        });
+
+        // Event listener for clear cart button
+        clearCartButton.addEventListener('click', () => {
+            if (cart.length > 0) {
+                showModal("Корзина очищена.");
+                cart = [];
+                updateCartDisplay();
+            } else {
+                showModal("Корзина уже пуста.");
+            }
+        });
+
+        // Initial rendering on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            // Hide main content and header initially
+            headerElement.classList.add('hidden');
+            mainElement.classList.add('hidden');
+            document.body.style.overflow = 'hidden'; // Prevent scrolling before login
+
+            // Show the pre-load modal
+            showPreLoadModal('initial');
+        });
+    </script>
+</body>
+</html>
